@@ -1,0 +1,12 @@
+FROM debian:sid
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y perl cpanminus make pdl \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /src/PDL-ML-NDArray
+COPY PDL/PDL-ML-NDArray/ .
+RUN cpanm --installdeps . \
+ && perl Makefile.PL \
+ && make \
+ && make test \
+ && make install
+RUN perl -MPDL::LiteF -MPDL::ML::NDArray -e 'my $a = PDL::ML::NDArray->from_pdl(pdl([1,2,3])); die unless $a->nelem == 3'
