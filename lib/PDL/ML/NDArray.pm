@@ -69,7 +69,9 @@ sub to_dlpack {
     my ($self, %opts) = @_;
     croak 'to_dlpack requires a PDL::ML::NDArray instance'
         unless blessed($self) && $self->isa('PDL::ML::NDArray');
-    my $pdl = $self->to_pdl;
+    my $pdl = (blessed($self->{_handle}) && $self->{_handle}->isa('PDL'))
+        ? $self->{_handle}
+        : $self->to_pdl;
     _reject_pdl_ind($pdl);
     if (!$opts{allow_bad} && $pdl->badflag && $pdl->ngood < $pdl->nelem) {
         croak 'ndarray contains BAD values; pass allow_bad => 1 to export via DLPack';
