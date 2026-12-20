@@ -55,7 +55,7 @@ subtest 'Device routing and pluggable backend registry' => sub {
     is($t->to('cpu'), $t, 'to(same device) is a no-op');
 
     eval { PDL::ML::NDArray->backend('unknown_gpu') };
-    like($@, qr/Unknown tensor backend/, 'unknown backend croaks');
+    like($@, qr/Unknown ndarray backend/, 'unknown backend croaks');
 
     eval { PDL::ML::NDArray->from_pdl(float([1]), device => 'tpu:99') };
     like($@, qr/Unsupported device/, 'unsupported device croaks');

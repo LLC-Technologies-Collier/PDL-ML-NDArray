@@ -189,10 +189,10 @@ sub backends {
 sub backend {
     my ($class, $name) = @_;
     if (defined $name && length $name) {
-        my $pkg = $BACKENDS{$name} // croak "Unknown tensor backend '$name'";
-        _try_require($pkg) or croak "Tensor backend '$name' ($pkg) is not installed";
+        my $pkg = $BACKENDS{$name} // croak "Unknown ndarray backend '$name'";
+        _try_require($pkg) or croak "Ndarray backend '$name' ($pkg) is not installed";
         if ($pkg->can('is_available') && !$pkg->is_available) {
-            croak "Tensor backend '$name' ($pkg) native runtime is not available";
+            croak "Ndarray backend '$name' ($pkg) native runtime is not available";
         }
         return $pkg;
     }
@@ -211,7 +211,7 @@ sub _resolve_backend_for_device {
             next if $pkg->can('is_available') && !$pkg->is_available;
             return $pkg if !$pkg->can('supports_device') || $pkg->supports_device($device);
         }
-        croak "No installed GPU tensor backend supports device '$device' (install Alien::LibTorch or register a GPU backend)";
+        croak "No installed GPU ndarray backend supports device '$device' (install Alien::LibTorch or register a GPU backend)";
     }
     croak "Unsupported device '$device'";
 }
@@ -509,7 +509,7 @@ __END__
 
 =head1 NAME
 
-PDL::ML::NDArray - Device-resident tensor with PDL interop, autograd, and pluggable GPU backends
+PDL::ML::NDArray - Device-resident ndarray with PDL interop, autograd, and pluggable GPU backends
 
 =head1 SYNOPSIS
 
@@ -524,7 +524,7 @@ PDL::ML::NDArray - Device-resident tensor with PDL interop, autograd, and plugga
 
 =head1 DESCRIPTION
 
-C<PDL::ML::NDArray> provides a PyTorch/CuPy/MLX-style device tensor that converts
+C<PDL::ML::NDArray> provides a device-resident ndarray that converts
 to and from L<PDL> ndarrays (C<from_pdl>, C<to_pdl>, C<to($device)>, C<data_ptr>)
 with pluggable backends:
 
