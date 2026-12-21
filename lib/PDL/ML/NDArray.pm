@@ -23,7 +23,7 @@ use overload
     },
     fallback => 1;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 XSLoader::load('PDL::ML::NDArray', $VERSION);
 

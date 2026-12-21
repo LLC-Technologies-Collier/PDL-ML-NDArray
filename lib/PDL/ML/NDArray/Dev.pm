@@ -6,7 +6,7 @@ use warnings;
 use File::Basename qw(dirname);
 use File::Spec;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 # Temporary PDL::Core::Dev-style helper; expected to move into core PDL.
 sub _dist_share_inc {

@@ -7,7 +7,7 @@ use constant GELU_SQRT_2_OVER_PI => sqrt(2.0 / 3.14159265358979323846);
 use Carp qw(croak);
 use PDL::Lite;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 sub name            { 'cpu' }
 sub is_available    { 1 }

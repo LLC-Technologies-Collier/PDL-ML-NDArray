@@ -1,5 +1,10 @@
 Revision history for PDL-ML-NDArray
 
+0.002  2026-12-21
+        - Add DLPack C/XS bridge (PerlMemShared allocator with dTHX for Windows), PDL::ML::NDArray::Dev helper, PDL-ordered dtypes, and fail-closed PDL_IND rejection.
+        - Avoid redundant copies in to_dlpack() when _handle is already a PDL ndarray.
+        - Standardize ndarray terminology across docs/errors and update maint/verify-readme Dockerfiles (gcc, libcrypt-dev).
+
 0.001   2026-12-11
         - Initial release: device-resident tensor abstraction (PDL::ML::NDArray)
           converting to/from PDL ndarrays with pluggable device backends
