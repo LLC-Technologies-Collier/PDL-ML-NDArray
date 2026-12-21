@@ -38,18 +38,20 @@ typedef struct {
 } PdlDlpackCtx;
 
 static void pdl_dlpack_deleter(DLManagedTensor* mt) {
-  dTHX;
   PdlDlpackCtx* ctx;
   if (!mt) return;
   ctx = (PdlDlpackCtx*)mt->manager_ctx;
   if (ctx) {
-    if (ctx->shape)      free(ctx->shape);
-    if (ctx->strides)    free(ctx->strides);
-    if (ctx->owned_data) free(ctx->owned_data);
-    if (ctx->owner_sv)   SvREFCNT_dec(ctx->owner_sv);
-    free(ctx);
+    if (ctx->shape)      PerlMemShared_free(ctx->shape);
+    if (ctx->strides)    PerlMemShared_free(ctx->strides);
+    if (ctx->owned_data) PerlMemShared_free(ctx->owned_data);
+    if (ctx->owner_sv) {
+      dTHX;
+      SvREFCNT_dec(ctx->owner_sv);
+    }
+    PerlMemShared_free(ctx);
   }
-  free(mt);
+  PerlMemShared_free(mt);
 }
 
 MODULE = PDL::ML::NDArray  PACKAGE = PDL::ML::NDArray
@@ -85,20 +87,20 @@ _dlpack_capsule_create(data_ptr, device_type, device_id, dtype_code, dtype_bits,
   CODE:
     ndim = av_len(shape_av) + 1;
     if (ndim < 0) croak("shape must be a valid arrayref");
-    mt  = (DLManagedTensor*)calloc(1, sizeof(DLManagedTensor));
-    ctx = (PdlDlpackCtx*)calloc(1, sizeof(PdlDlpackCtx));
+    mt  = (DLManagedTensor*)PerlMemShared_calloc(1, sizeof(DLManagedTensor));
+    ctx = (PdlDlpackCtx*)PerlMemShared_calloc(1, sizeof(PdlDlpackCtx));
     if (!mt || !ctx) {
-      free(mt);
-      free(ctx);
+      if (mt)  PerlMemShared_free(mt);
+      if (ctx) PerlMemShared_free(ctx);
       croak("out of memory allocating DLManagedTensor");
     }
-    ctx->shape   = ndim > 0 ? (int64_t*)calloc((size_t)ndim, sizeof(int64_t)) : NULL;
-    ctx->strides = ndim > 0 ? (int64_t*)calloc((size_t)ndim, sizeof(int64_t)) : NULL;
+    ctx->shape   = ndim > 0 ? (int64_t*)PerlMemShared_calloc((size_t)ndim, sizeof(int64_t)) : NULL;
+    ctx->strides = ndim > 0 ? (int64_t*)PerlMemShared_calloc((size_t)ndim, sizeof(int64_t)) : NULL;
     if (ndim > 0 && (!ctx->shape || !ctx->strides)) {
-      free(ctx->shape);
-      free(ctx->strides);
-      free(ctx);
-      free(mt);
+      if (ctx->shape)   PerlMemShared_free(ctx->shape);
+      if (ctx->strides) PerlMemShared_free(ctx->strides);
+      PerlMemShared_free(ctx);
+      PerlMemShared_free(mt);
       croak("out of memory allocating DLPack shape/strides");
     }
     for (i = 0; i < ndim; ++i) {

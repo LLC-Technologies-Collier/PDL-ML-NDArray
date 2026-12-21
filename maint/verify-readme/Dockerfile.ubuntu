@@ -1,6 +1,6 @@
 FROM ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update && apt-get install -y perl cpanminus make gcc pdl \
+RUN apt-get update && apt-get install -y perl cpanminus make gcc libcrypt-dev pdl \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /src/PDL-ML-NDArray
 COPY PDL/PDL-ML-NDArray/ .
