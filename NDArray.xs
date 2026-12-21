@@ -38,6 +38,7 @@ typedef struct {
 } PdlDlpackCtx;
 
 static void pdl_dlpack_deleter(DLManagedTensor* mt) {
+  dTHX;
   PdlDlpackCtx* ctx;
   if (!mt) return;
   ctx = (PdlDlpackCtx*)mt->manager_ctx;
@@ -45,10 +46,7 @@ static void pdl_dlpack_deleter(DLManagedTensor* mt) {
     if (ctx->shape)      PerlMemShared_free(ctx->shape);
     if (ctx->strides)    PerlMemShared_free(ctx->strides);
     if (ctx->owned_data) PerlMemShared_free(ctx->owned_data);
-    if (ctx->owner_sv) {
-      dTHX;
-      SvREFCNT_dec(ctx->owner_sv);
-    }
+    if (ctx->owner_sv)   SvREFCNT_dec(ctx->owner_sv);
     PerlMemShared_free(ctx);
   }
   PerlMemShared_free(mt);
