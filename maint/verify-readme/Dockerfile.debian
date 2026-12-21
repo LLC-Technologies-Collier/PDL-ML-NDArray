@@ -1,6 +1,6 @@
 FROM debian:sid
 ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update && apt-get install -y perl cpanminus make pdl \
+RUN apt-get update && apt-get install -y perl cpanminus make gcc pdl \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /src/PDL-ML-NDArray
 COPY PDL/PDL-ML-NDArray/ .

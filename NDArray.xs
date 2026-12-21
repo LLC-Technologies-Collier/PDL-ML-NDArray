@@ -38,16 +38,15 @@ typedef struct {
 } PdlDlpackCtx;
 
 static void pdl_dlpack_deleter(DLManagedTensor* mt) {
+  dTHX;
+  PdlDlpackCtx* ctx;
   if (!mt) return;
-  PdlDlpackCtx* ctx = (PdlDlpackCtx*)mt->manager_ctx;
+  ctx = (PdlDlpackCtx*)mt->manager_ctx;
   if (ctx) {
     if (ctx->shape)      free(ctx->shape);
     if (ctx->strides)    free(ctx->strides);
     if (ctx->owned_data) free(ctx->owned_data);
-    if (ctx->owner_sv) {
-      dTHX;
-      SvREFCNT_dec(ctx->owner_sv);
-    }
+    if (ctx->owner_sv)   SvREFCNT_dec(ctx->owner_sv);
     free(ctx);
   }
   free(mt);
