@@ -439,7 +439,7 @@ sub layer_norm {
 
 sub backward {
     my ($self, $grad_out) = @_;
-    croak 'Cannot call backward() on a tensor with requires_grad == 0'
+    croak 'Cannot call backward() on an ndarray with requires_grad == 0'
         unless $self->{_req_grad};
 
     my $seed = defined $grad_out
