@@ -509,6 +509,8 @@ sub backward {
 
 __END__
 
+=encoding utf8
+
 =head1 NAME
 
 PDL::ML::NDArray - Device-resident ndarray with PDL interop, autograd, and pluggable GPU backends
