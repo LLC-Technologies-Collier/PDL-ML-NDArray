@@ -101,11 +101,17 @@ sub to_dlpack {
     if ($self->{_device} =~ /:(\d+)$/) {
         $dev_id = $1 + 0;
     }
-    my $ptr = $self->data_ptr;
+    my $owner = $self->{_handle};
+    my $ptr   = $self->data_ptr;
+    if ($copy_on_readonly || $dev_type == 1) {
+        $pdl->make_physical;
+        $owner = $pdl;
+        $ptr   = unpack('J', pack('P', ${ $pdl->get_dataref }));
+    }
     return _dlpack_capsule_create(
         $ptr, $dev_type, $dev_id,
         $info->{code}, $info->{bits},
-        \@c_shape, \@c_strides, 0, $pdl,
+        \@c_shape, \@c_strides, 0, $owner,
     );
 }
 
@@ -116,10 +122,13 @@ sub from_dlpack {
     croak 'DLPackCapsule required'
         unless blessed($capsule) && $capsule->isa('PDL::ML::NDArray::DLPackCapsule');
     my $info = _dlpack_capsule_inspect($capsule);
-    my $device = $info->{device_type} == 2  ? 'cuda:' . $info->{device_id}
-               : $info->{device_type} == 8  ? 'mps'
-               : $info->{device_type} == 10 ? 'rocm:' . $info->{device_id}
-               : 'cpu';
+    if ($info->{device_type} != 1) {
+        croak sprintf(
+            'PDL::ML::NDArray->from_dlpack: non-CPU DLPack device_type=%d cannot be copied on host CPU',
+            $info->{device_type},
+        );
+    }
+    my $device = 'cpu';
     my $pdl_type;
     if ($info->{dtype_code} == 2 && $info->{dtype_bits} == 32) {
         $pdl_type = PDL::float();
