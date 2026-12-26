@@ -200,6 +200,258 @@ __END__
 
 PDL::ML::NDArray::Backend::CPU - Pure-PDL CPU backend with reverse-mode autograd
 
+=head1 DESCRIPTION
+
+The C<cpu> backend of L<PDL::ML::NDArray>, which calls these methods. Programs
+normally use that class instead.
+
+=head1 METHODS
+
+All methods are class methods. A handle, written C<$h> below, is a plain PDL
+ndarray. Dimensions are in PDL order.
+
+L</binop>, L</unary>, L</matmul>, L</transpose>, L</reshape>, L</reduce>,
+L</softmax>, and L</layer_norm> return a pair: the new handle, and a code
+reference for the backward pass. The code takes the gradient of the output and
+returns the gradient of each input. It is C<undef> if the operation has no
+gradient here.
+
+=head2 name
+
+=for ref
+
+Name of the backend, C<cpu>.
+
+=for usage
+
+    my $name = PDL::ML::NDArray::Backend::CPU->name;
+
+=head2 is_available
+
+=for ref
+
+Tell whether the backend can be used. Always 1.
+
+=for usage
+
+    my $flag = PDL::ML::NDArray::Backend::CPU->is_available;
+
+=head2 supports_device
+
+=for ref
+
+Tell whether the backend supports a device.
+
+=for usage
+
+    my $flag = PDL::ML::NDArray::Backend::CPU->supports_device($device);
+
+True only for C<cpu>.
+
+=head2 from_pdl
+
+=for ref
+
+Make a handle from a copy of a PDL ndarray.
+
+=for usage
+
+    my $h = PDL::ML::NDArray::Backend::CPU->from_pdl($pdl);
+
+Options are accepted and ignored.
+
+=head2 to_pdl
+
+=for ref
+
+Copy a handle into a new PDL ndarray.
+
+=for usage
+
+    my $pdl = PDL::ML::NDArray::Backend::CPU->to_pdl($h);
+
+=head2 clone
+
+=for ref
+
+Copy a handle.
+
+=for usage
+
+    my $copy = PDL::ML::NDArray::Backend::CPU->clone($h);
+
+=head2 shape
+
+=for ref
+
+List of the dimensions.
+
+=for usage
+
+    my @dims = PDL::ML::NDArray::Backend::CPU->shape($h);
+
+=head2 dtype
+
+=for ref
+
+Name of the PDL type, such as C<float>.
+
+=for usage
+
+    my $dtype = PDL::ML::NDArray::Backend::CPU->dtype($h);
+
+=head2 nelem
+
+=for ref
+
+Number of elements.
+
+=for usage
+
+    my $n = PDL::ML::NDArray::Backend::CPU->nelem($h);
+
+=head2 ones_like
+
+=for ref
+
+Make a handle of ones with the same type and dimensions.
+
+=for usage
+
+    my $ones = PDL::ML::NDArray::Backend::CPU->ones_like($h);
+
+=head2 data_ptr
+
+=for ref
+
+Address of the first element, as an integer.
+
+=for usage
+
+    my $address = PDL::ML::NDArray::Backend::CPU->data_ptr($h);
+
+=head2 binop
+
+=for ref
+
+Elementwise arithmetic on two handles.
+
+=for usage
+
+    my ($out, $backward) =
+        PDL::ML::NDArray::Backend::CPU->binop('add', $h1, $h2);
+
+The operation is C<add>, C<sub>, C<mul>, or C<div>. The handles broadcast by
+the rules of PDL, and the backward code sums each gradient back to the shape of
+its input. Dies for any other operation.
+
+=head2 unary
+
+=for ref
+
+Elementwise function of one handle.
+
+=for usage
+
+    my ($out, $backward) =
+        PDL::ML::NDArray::Backend::CPU->unary('relu', $h);
+
+The operation is C<neg>, C<relu>, C<sigmoid>, C<gelu>, or C<silu>. The last
+three convert the input to C<float>. Dies for any other operation.
+
+C<gelu> is the tanh approximation, and has no gradient. It returns NaN for
+large positive input, above about 10, because an intermediate value overflows.
+
+=head2 matmul
+
+=for ref
+
+Matrix product, with PDL's C<x> operator.
+
+=for usage
+
+    my ($out, $backward) =
+        PDL::ML::NDArray::Backend::CPU->matmul($h1, $h2);
+
+Dies unless both handles have two dimensions.
+
+=head2 transpose
+
+=for ref
+
+Swap the two dimensions of a matrix.
+
+=for usage
+
+    my ($out, $backward) =
+        PDL::ML::NDArray::Backend::CPU->transpose($h);
+
+Dies unless the handle has two dimensions.
+
+=head2 reshape
+
+=for ref
+
+Copy a handle with other dimensions.
+
+=for usage
+
+    my ($out, $backward) =
+        PDL::ML::NDArray::Backend::CPU->reshape($h, [6, 2]);
+
+The dimensions are an array reference. PDL's C<reshape> pads or truncates the
+data if the number of elements differs.
+
+=head2 reduce
+
+=for ref
+
+Reduce all elements to one value.
+
+=for usage
+
+    my ($out, $backward) =
+        PDL::ML::NDArray::Backend::CPU->reduce('sum', $h);
+
+The operation is C<sum>, C<mean>, C<max>, or C<min>. C<max> and C<min> have no
+gradient. Dies for any other operation.
+
+=head2 argmax
+
+=for ref
+
+Index of the largest element in the flattened handle, as a Perl number.
+
+=for usage
+
+    my $index = PDL::ML::NDArray::Backend::CPU->argmax($h);
+
+=head2 softmax
+
+=for ref
+
+Softmax along one dimension, in C<float>.
+
+=for usage
+
+    my ($out) = PDL::ML::NDArray::Backend::CPU->softmax($h, $dim);
+
+The dimension is required, and a negative number counts from the last one. The
+largest value is subtracted first, so large input does not overflow. There is
+no gradient. Dies if the dimension does not exist.
+
+=head2 layer_norm
+
+=for ref
+
+Normalize to mean 0 and variance 1 along dimension 0, in C<float>.
+
+=for usage
+
+    my ($out) = PDL::ML::NDArray::Backend::CPU->layer_norm($h, $eps);
+
+C<$eps> is added to the variance and is required. There is no gradient.
+
 =head1 COPYRIGHT AND LICENSE
 
 Copyright (c) 2026 by Google LLC. Same terms as Perl itself.

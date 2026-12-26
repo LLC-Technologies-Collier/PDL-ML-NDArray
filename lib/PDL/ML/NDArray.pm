@@ -545,7 +545,10 @@ with pluggable backends:
 
 =item * C<cpu> (L<PDL::ML::NDArray::Backend::CPU>) — pure-PDL backend with reverse-mode autograd, always available.
 
-=item * C<libtorch> (L<PDL::ML::NDArray::Backend::LibTorch>) — optional C<at::Tensor> backend slot for CUDA, Apple Silicon MPS, and ROCm via L<Alien::LibTorch>.
+=item * C<libtorch> (L<PDL::ML::NDArray::Backend::LibTorch>) — optional
+C<at::Tensor> backend slot for CUDA and Apple Silicon MPS via
+L<Alien::LibTorch>. It stores ndarrays and moves them between devices, but has
+no arithmetic, reductions, activations, or C<backward>.
 
 =item * C<ggml> / C<mlx> — extension slots registerable via C<register_backend>.
 
@@ -558,8 +561,8 @@ not yet provide natively:
 
 =over 4
 
-=item 1. B<Device residency:> Keeping ndarrays in GPU VRAM (CUDA, MPS, ROCm,
-Vulkan) across a chain of operations without round-tripping to host RAM on
+=item 1. B<Device residency:> Keeping ndarrays in GPU VRAM (CUDA, MPS, ROCm)
+across a chain of operations without round-tripping to host RAM on
 every step.
 
 =item 2. B<Reverse-mode autograd:> A lightweight compute tape
@@ -575,8 +578,584 @@ gains native device-backed ndarrays and/or autograd support.>
 
 =head1 STATUS
 
-This module is experimental; its API (including potential renaming to
-C<PDL::ML::NDArray> and PGS-style external backend drivers) may change.
+This module is experimental; its API (including PGS-style external backend
+drivers) may change. Of the backends named above, only C<cpu> implements the
+operations and autograd today.
+
+=head1 METHODS
+
+Shapes and dimension numbers are in PDL order: dimension 0 varies fastest.
+
+The operators C<+>, C<->, C<*>, C</>, and unary minus call L</add>, L</sub>,
+L</mul>, L</div>, and L</neg>. An ndarray used as a string gives its shape,
+dtype, device, and backend.
+
+The operations from L</add> to L</layer_norm> need a backend that implements
+them. They die with Perl's "Can't locate object method" error if it does not.
+Each returns a new ndarray unless its text says otherwise. The result has
+C<requires_grad> set if any operand has it.
+
+=head2 from_pdl
+
+=for ref
+
+Make a device-resident copy of a PDL ndarray.
+
+=for usage
+
+    my $x = PDL::ML::NDArray->from_pdl($pdl,
+        device        => 'cpu',
+        backend       => 'cpu',
+        requires_grad => 1,
+    );
+
+C<device> is C<cpu> (the default), C<cuda>, C<cuda:N>, C<mps>, C<rocm>, or
+C<rocm:N>. Without C<backend>, C<cpu> uses the C<cpu> backend, and a GPU device
+uses the first installed one of C<libtorch>, C<mlx>, and C<ggml> that supports
+it. C<requires_grad> is off by default.
+
+Dies if the argument is not a PDL ndarray, if its type is C<indx>, or if the
+device or backend is unknown or not installed.
+
+=head2 zeros
+
+=for ref
+
+Make an ndarray filled with zeros.
+
+=for usage
+
+    my $x = PDL::ML::NDArray->zeros([3, 2], dtype => 'double');
+
+The shape is an array reference with at least one dimension. C<dtype> is the
+name of a PDL type, C<float> by default. The other options are those of
+L</from_pdl>.
+
+=head2 ones
+
+=for ref
+
+Make an ndarray filled with ones.
+
+=for usage
+
+    my $x = PDL::ML::NDArray->ones([3, 2], dtype => 'double');
+
+The arguments are those of L</zeros>.
+
+=head2 randn
+
+=for ref
+
+Make an ndarray of random numbers from the standard normal distribution.
+
+=for usage
+
+    my $w = PDL::ML::NDArray->randn([3, 2], requires_grad => 1);
+
+The arguments are those of L</zeros>. The numbers come from PDL's C<grandom>,
+for every backend.
+
+=head2 to_pdl
+
+=for ref
+
+Copy the values into a PDL ndarray in host memory.
+
+=for usage
+
+    my $pdl = $x->to_pdl;
+
+=head2 to
+
+=for ref
+
+Move an ndarray to another device or backend.
+
+=for usage
+
+    my $gpu = $x->to('cuda');
+    my $y   = $x->to('cpu', backend => 'libtorch');
+
+Returns the same object if the device name is unchanged and no C<backend> is
+given. Otherwise it copies through host memory. The copy keeps
+C<requires_grad>, but is not connected to the original in the autograd graph.
+Dies if no device is given.
+
+=head2 detach
+
+=for ref
+
+Copy an ndarray without its autograd history.
+
+=for usage
+
+    my $y = $x->detach;
+
+The copy has C<requires_grad> off and no gradient.
+
+=head2 device
+
+=for ref
+
+Name of the device, as it was given to the constructor.
+
+=for usage
+
+    my $device = $x->device;
+
+=head2 backend_name
+
+=for ref
+
+Name that the backend gives itself, such as C<cpu>.
+
+=for usage
+
+    my $name = $x->backend_name;
+
+This can differ from the name under which it was registered.
+
+=head2 shape
+
+=for ref
+
+List of the dimensions, in PDL order.
+
+=for usage
+
+    my @dims = $x->shape;
+
+=head2 dtype
+
+=for ref
+
+Name of the element type, as the backend reports it.
+
+=for usage
+
+    my $dtype = $x->dtype;
+
+The C<cpu> backend returns the PDL type name, such as C<float>.
+
+=head2 ndims
+
+=for ref
+
+Number of dimensions.
+
+=for usage
+
+    my $n = $x->ndims;
+
+This is correct for the C<cpu> backend. With the C<libtorch> backend it returns
+a reference to the array of dimensions instead of their number.
+
+=head2 nelem
+
+=for ref
+
+Number of elements.
+
+=for usage
+
+    my $n = $x->nelem;
+
+=head2 data_ptr
+
+=for ref
+
+Address of the first element, as an integer.
+
+=for usage
+
+    my $address = $x->data_ptr;
+
+For an ndarray on a GPU this is a device address. It is valid only while the
+ndarray exists.
+
+=head2 requires_grad
+
+=for ref
+
+Tell whether gradients are recorded for this ndarray.
+
+=for usage
+
+    my $flag = $x->requires_grad;
+
+Returns 1 or 0. It cannot be used to change the setting: use the
+C<requires_grad> option of the constructor.
+
+=head2 grad
+
+=for ref
+
+Gradient accumulated by L</backward>.
+
+=for usage
+
+    my $grad = $x->grad;
+
+Returns a C<PDL::ML::NDArray>, or C<undef> if there is none. Only ndarrays made
+by a constructor with C<requires_grad> get a gradient. Results of operations
+do not.
+
+=head2 zero_grad
+
+=for ref
+
+Remove the accumulated gradient.
+
+=for usage
+
+    $x->zero_grad;
+
+L</grad> then returns C<undef>. Returns the ndarray.
+
+=head2 backward
+
+=for ref
+
+Compute gradients by reverse-mode autograd.
+
+=for usage
+
+    $loss->backward;
+    $y->backward($seed);
+
+Adds the gradient to L</grad> of each ndarray with C<requires_grad> that this
+one was computed from. The seed is the gradient of the output. It is all ones
+by default, so an output with several elements acts as if it were summed.
+The shape of a given seed is not checked. Returns 1.
+
+With the C<cpu> backend, no gradient passes back through L</gelu>,
+L</softmax>, or L</layer_norm>, and there is no error or warning. L</max> and
+L</min> have no gradient either.
+
+Dies if C<requires_grad> is off.
+
+=head2 add
+
+=for ref
+
+Elementwise sum. Also C<$x + $y>.
+
+=for usage
+
+    my $sum = $x->add($y);
+
+C<$y> is a C<PDL::ML::NDArray>, a PDL ndarray, or a number. A number becomes a
+C<float>. With the C<cpu> backend, shapes broadcast by the rules of PDL. Dies
+if the two ndarrays are on different devices.
+
+=head2 sub
+
+=for ref
+
+Elementwise difference. Also C<$x - $y>.
+
+=for usage
+
+    my $difference = $x->sub($y);
+
+The operand is as for L</add>.
+
+=head2 mul
+
+=for ref
+
+Elementwise product. Also C<$x * $y>.
+
+=for usage
+
+    my $product = $x->mul($y);
+
+The operand is as for L</add>.
+
+=head2 div
+
+=for ref
+
+Elementwise quotient. Also C<$x / $y>.
+
+=for usage
+
+    my $quotient = $x->div($y);
+
+The operand is as for L</add>.
+
+=head2 neg
+
+=for ref
+
+Elementwise negation. Also C<-$x>.
+
+=for usage
+
+    my $y = $x->neg;
+
+=head2 matmul
+
+=for ref
+
+Matrix product, as PDL's C<x> operator.
+
+=for usage
+
+    my $product = $x->matmul($y);
+
+For dimensions (k, n) and (m, k) the result has dimensions (m, n). The C<cpu>
+backend dies unless both ndarrays have two dimensions.
+
+=head2 transpose
+
+=for ref
+
+Swap the two dimensions of a matrix.
+
+=for usage
+
+    my $y = $x->transpose;
+
+The C<cpu> backend dies unless the ndarray has two dimensions.
+
+=head2 reshape
+
+=for ref
+
+Copy with other dimensions.
+
+=for usage
+
+    my $y = $x->reshape(6, 2);
+
+The dimensions are a list in PDL order. The C<cpu> backend uses PDL's
+C<reshape>, which pads or truncates the data if the number of elements differs.
+
+=head2 sum
+
+=for ref
+
+Sum of all elements, as an ndarray with one element.
+
+=for usage
+
+    my $total = $x->sum;
+
+=head2 mean
+
+=for ref
+
+Mean of all elements, as an ndarray with one element.
+
+=for usage
+
+    my $mean = $x->mean;
+
+=head2 max
+
+=for ref
+
+Largest element, as an ndarray with one element.
+
+=for usage
+
+    my $largest = $x->max;
+
+The result has C<requires_grad> off.
+
+=head2 min
+
+=for ref
+
+Smallest element, as an ndarray with one element.
+
+=for usage
+
+    my $smallest = $x->min;
+
+The result has C<requires_grad> off.
+
+=head2 argmax
+
+=for ref
+
+Index of the largest element, as a Perl number.
+
+=for usage
+
+    my $index = $x->argmax;
+
+The index is into the flattened ndarray, with dimension 0 fastest.
+
+=head2 relu
+
+=for ref
+
+Replace negative elements with 0.
+
+=for usage
+
+    my $y = $x->relu;
+
+=head2 sigmoid
+
+=for ref
+
+Logistic function, C<1 / (1 + exp(-x))>.
+
+=for usage
+
+    my $y = $x->sigmoid;
+
+The C<cpu> backend computes it in C<float>.
+
+=head2 gelu
+
+=for ref
+
+Gaussian error linear unit.
+
+=for usage
+
+    my $y = $x->gelu;
+
+The C<cpu> backend uses the tanh approximation, computes in C<float>, and has
+no gradient. See L<PDL::ML::NDArray::Backend::CPU/unary> for its range.
+
+=head2 silu
+
+=for ref
+
+Sigmoid linear unit, C<x * sigmoid(x)>.
+
+=for usage
+
+    my $y = $x->silu;
+
+The C<cpu> backend computes it in C<float>.
+
+=head2 softmax
+
+=for ref
+
+Scale values to positive numbers that sum to 1 along one dimension.
+
+=for usage
+
+    my $p = $x->softmax($dim);
+
+C<$dim> is a PDL dimension, 0 by default. A negative number counts from the
+last dimension. The C<cpu> backend computes in C<float>, has no gradient, and
+dies if the dimension does not exist.
+
+=head2 layer_norm
+
+=for ref
+
+Normalize to mean 0 and variance 1 along dimension 0.
+
+=for usage
+
+    my $y = $x->layer_norm(eps => 1e-5);
+
+C<eps> is added to the variance, and is 1e-5 by default. There is no learned
+scale or bias. The C<cpu> backend computes in C<float> and has no gradient.
+
+=head2 has_dlpack
+
+=for ref
+
+Tell whether DLPack exchange is compiled in.
+
+=for usage
+
+    my $flag = PDL::ML::NDArray->has_dlpack;
+
+Always returns 1 in this version. Dies if called on an object.
+
+=head2 to_dlpack
+
+=for ref
+
+Export an ndarray as a DLPack capsule.
+
+=for usage
+
+    my $capsule = $x->to_dlpack(copy_on_readonly => 0, allow_bad => 1);
+
+Returns a C<PDL::ML::NDArray::DLPackCapsule>, which holds a
+C<DLManagedTensor> and frees it when destroyed. The shape in the capsule is in
+C order, the reverse of L</shape>. The elements are not moved.
+
+C<copy_on_readonly> is 1 by default, and the capsule then has its own copy of
+the data, in host memory. With 0, a capsule from the C<cpu> backend shares
+memory with the ndarray. Use 0 for an ndarray on a GPU: the default labels the
+host copy with the GPU device, so its address is wrong for that device.
+
+Dies if the type is not C<byte>, C<sbyte>, C<long>, C<longlong>, C<float>, or
+C<double>. Dies if there are BAD values, unless C<allow_bad> is true. They are
+then exported as ordinary numbers.
+
+=head2 from_dlpack
+
+=for ref
+
+Make an ndarray from a copy of the data in a DLPack capsule.
+
+=for usage
+
+    my $x = PDL::ML::NDArray->from_dlpack($capsule, backend => 'cpu');
+
+The shape is reversed into PDL order. The result is on the C<cpu> device, and
+the capsule stays usable. C<backend> is the only option.
+
+The strides in the capsule are ignored, so the data must be contiguous and in C
+order. Dies if the capsule is not on the CPU, or if its type is not one that
+L</to_dlpack> exports.
+
+=head2 register_backend
+
+=for ref
+
+Register a backend class under a name.
+
+=for usage
+
+    PDL::ML::NDArray->register_backend('mygpu', 'My::NDArray::Backend');
+
+The class is loaded when it is first needed. An existing backend of the same
+name is replaced. A backend with a new name is used only if it is asked for
+with the C<backend> option. Returns 1. Dies if either argument is empty.
+
+L<PDL::ML::NDArray::Backend::CPU> shows the methods that a backend provides.
+
+=head2 backends
+
+=for ref
+
+Sorted list of the names of the backends that can be used.
+
+=for usage
+
+    my @names = PDL::ML::NDArray->backends;
+
+This loads each registered class, and leaves out those that do not load or say
+that they are not available.
+
+=head2 backend
+
+=for ref
+
+Find the class of a backend.
+
+=for usage
+
+    my $class = PDL::ML::NDArray->backend('libtorch');
+
+Loads the class and returns its name. Returns the C<cpu> backend if no name is
+given. Dies if the backend is unknown, not installed, or not available.
 
 =head1 COPYRIGHT AND LICENSE
 

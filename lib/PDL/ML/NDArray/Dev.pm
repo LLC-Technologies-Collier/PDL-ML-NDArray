@@ -64,9 +64,50 @@ PDL::ML::NDArray::Dev - Build helper for DLPack C/XS integration (temporary)
 =head1 DESCRIPTION
 
 Temporary C<PDL::Core::Dev>-style helper providing the bundled C<dlpack.h>
-header path for XS modules (such as L<PDL::ML::Engine::LibTorch>,
-L<PDL::ML::Engine::ONNX>, and L<PDL::ML::Engine::TensorRT>). Expected to be
-absorbed into core L<PDL>.
+header path for XS modules. Expected to be absorbed into core L<PDL>.
+
+=head1 METHODS
+
+All are class methods, and die if called on an object.
+
+=head2 include_dir
+
+=for ref
+
+Directory that contains C<dlpack/dlpack.h>.
+
+=for usage
+
+    my $dir = PDL::ML::NDArray::Dev->include_dir;
+
+Looks in a few places relative to this module. If the header is in none of
+them, it returns the first place without an error, so check that the file
+exists. C<make install> does not install the header, so this finds it only when
+the module is used from the source directory.
+
+=head2 dlpack_header
+
+=for ref
+
+Full path of C<dlpack.h>.
+
+=for usage
+
+    my $file = PDL::ML::NDArray::Dev->dlpack_header;
+
+This is a path under L</include_dir>, and is not checked.
+
+=head2 cflags
+
+=for ref
+
+Compiler flag that adds L</include_dir> to the include path.
+
+=for usage
+
+    my $flags = PDL::ML::NDArray::Dev->cflags;
+
+Returns C<-I> followed by the directory. The directory is not quoted.
 
 =head1 AUTHOR
 
