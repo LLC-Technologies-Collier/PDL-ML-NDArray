@@ -11,4 +11,5 @@ README.md
 t/01-tensor-ops.t
 t/02-autograd-and-backends.t
 t/03-dlpack.t
+t/04-ndims-scalar.t
 t/pdldoc.t

@@ -279,9 +279,15 @@ sub device        { $_[0]->{_device} }
 sub backend_name  { $_[0]->{_backend_name} }
 sub requires_grad { $_[0]->{_req_grad} }
 sub grad          { $_[0]->{_grad} }
-sub shape         { $_[0]->{_backend}->shape($_[0]->{_handle}) }
+sub shape {
+    my @s = $_[0]->{_backend}->shape($_[0]->{_handle});
+    return (@s == 1 && ref($s[0]) eq 'ARRAY') ? @{ $s[0] } : @s;
+}
 sub dtype         { $_[0]->{_backend}->dtype($_[0]->{_handle}) }
-sub ndims         { scalar($_[0]->shape) }
+sub ndims {
+    my @s = $_[0]->shape;
+    return (@s == 1 && ref($s[0]) eq 'ARRAY') ? scalar(@{ $s[0] }) : scalar(@s);
+}
 sub nelem         { $_[0]->{_backend}->nelem($_[0]->{_handle}) }
 sub data_ptr      { $_[0]->{_backend}->data_ptr($_[0]->{_handle}) }
 
@@ -747,9 +753,6 @@ Number of dimensions.
 =for usage
 
     my $n = $x->ndims;
-
-This is correct for the C<cpu> backend. With the C<libtorch> backend it returns
-a reference to the array of dimensions instead of their number.
 
 =head2 nelem
 

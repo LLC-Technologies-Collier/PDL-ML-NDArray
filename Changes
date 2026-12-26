@@ -1,6 +1,7 @@
 Revision history for PDL-ML-NDArray
 
 {{$NEXT}}
+    - Normalize shape() and ndims() so backends returning an arrayref yield a flat list from shape() and an integer count from ndims().
     - Security/DLPack: align owner_sv with data_ptr in to_dlpack() and reject non-CPU device pointers in CPU from_dlpack().
     - Call pdldoc_add in Makefile.PL, so that installing the distribution adds its functions to pdldoc.
     - Document every public function under FUNCTIONS or METHODS with a =for ref line, so that pdldoc lists it, and test this in t/pdldoc.t.
